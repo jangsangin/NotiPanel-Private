@@ -26,7 +26,7 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:background="@null"
-            android:hint="답장 입력"
+            android:hint="@string/reply_hint"
             android:imeOptions="actionSend"
             android:inputType="text"
             android:minHeight="40dp"
@@ -40,7 +40,7 @@
             android:gravity="center"
             android:paddingStart="16dp"
             android:paddingEnd="16dp"
-            android:text="보내기"
+            android:text="@string/send"
             android:textColor="#FFFFFF"
             android:textStyle="bold" />
     </LinearLayout>

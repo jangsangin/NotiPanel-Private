@@ -38,9 +38,10 @@ class A11yService : AccessibilityService() {
         }
 
         /** 설정 화면 표시용 */
-        fun status(): String {
-            val i = instance ?: return "접근성 꺼짐 → 루트로 감지 중\n앞 화면: $rootLastPkg  /  홈 판정: ${if (onHome) "예" else "아니오"}"
-            return "앞 화면: ${i.lastPkg}  /  홈 판정: ${if (onHome) "예" else "아니오"}\n홈 앱: ${i.homePkgs.joinToString()}"
+        fun status(c: android.content.Context): String {
+            val yn = c.getString(if (onHome) R.string.yes else R.string.no)
+            val i = instance ?: return c.getString(R.string.a11y_status_off, rootLastPkg, yn)
+            return c.getString(R.string.a11y_status_on, i.lastPkg, yn, i.homePkgs.joinToString())
         }
 
         private val listeners = mutableSetOf<(Boolean) -> Unit>()

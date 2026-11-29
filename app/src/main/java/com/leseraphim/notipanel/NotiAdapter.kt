@@ -391,7 +391,7 @@ class NotiAdapter(
                 layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = if (first) dp(4) else dp(12) }
             }
             val m0 = ms.first()
-            val name = m0.sender?.toString()?.takeIf { it.isNotBlank() } ?: "나"
+            val name = m0.sender?.toString()?.takeIf { it.isNotBlank() } ?: ctx.getString(R.string.me)
             val av = ImageView(ctx).apply {
                 scaleType = ImageView.ScaleType.CENTER_CROP
                 if (m0.avatar != null) setImageDrawable(m0.avatar)
@@ -562,7 +562,7 @@ class NotiAdapter(
         private fun openReply(a: Notification.Action) {
             if (replyOpen) return
             replyOpen = true
-            val hint = a.remoteInputs?.firstOrNull()?.label?.takeIf { it.isNotBlank() } ?: "답장"
+            val hint = a.remoteInputs?.firstOrNull()?.label?.takeIf { it.isNotBlank() } ?: ctx.getString(R.string.reply)
             replyInput.hint = hint
             replyInput.setText("")
             val interp = android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f)

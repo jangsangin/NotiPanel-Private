@@ -93,7 +93,7 @@ class PanelDialog(
         blurOk = !useShot && Build.VERSION.SDK_INT >= 31 && wm.isCrossWindowBlurEnabled && blurRadius > 0
         if (Prefs.sysBlur(ctx) && Build.VERSION.SDK_INT >= 31) {
             // 시험 결과를 바로 알 수 있게 안내
-            if (!wm.isCrossWindowBlurEnabled) android.widget.Toast.makeText(ctx, "실시간 블러: 지금은 기기에서 블러가 꺼져 있어요 (절전 등)", android.widget.Toast.LENGTH_SHORT).show()
+            if (!wm.isCrossWindowBlurEnabled) android.widget.Toast.makeText(ctx, ctx.getString(R.string.toast_live_blur_off), android.widget.Toast.LENGTH_SHORT).show()
         }
 
         val root = FrameLayout(ctx)
@@ -525,7 +525,7 @@ class PanelDialog(
     }
 
     // ───────── 닫기 ─────────
-    fun closeAnimated(reason: String = "기타") {
+    fun closeAnimated(reason: Int = R.string.close_other) {
         if (closing) return
         closing = true
         OverlayService.lastCloseReason = reason
@@ -564,7 +564,7 @@ class PanelDialog(
     }
 
     override fun onStop() {
-        if (!closing) OverlayService.lastCloseReason = "시스템이 창을 닫음"
+        if (!closing) OverlayService.lastCloseReason = R.string.close_system
         NotificationStore.removeListener(storeListener)
         super.onStop()
     }
@@ -579,7 +579,7 @@ class PanelDialog(
     // 패널 바깥을 누르면 닫기
     override fun onTouchEvent(event: MotionEvent): Boolean {
         if (event.actionMasked == MotionEvent.ACTION_OUTSIDE) {
-            closeAnimated("패널 바깥 터치")
+            closeAnimated(R.string.close_outside)
             return true
         }
         if (event.actionMasked != MotionEvent.ACTION_DOWN) {
@@ -591,7 +591,7 @@ class PanelDialog(
             val x = event.x.toInt()
             val y = event.y.toInt()
             if (x < 0 || y < 0 || x > d.width || y > d.height) {
-                closeAnimated("패널 바깥 터치")
+                closeAnimated(R.string.close_outside)
                 return true
             }
         }
@@ -605,7 +605,7 @@ class PanelDialog(
             dropFocus()
             return
         }
-        closeAnimated("뒤로가기")
+        closeAnimated(R.string.close_back)
     }
 
     val replying get() = keyboardWatch
@@ -817,9 +817,9 @@ class PanelDialog(
         NotificationStore.dismissMany(clearable)
         val remain = shownItems().size - clearable.size
         if (clearable.isEmpty() && remain > 0) {
-            Toast.makeText(ctx, "남은 알림은 앱이 고정한 알림이라 지울 수 없어요", Toast.LENGTH_SHORT).show()
+            Toast.makeText(ctx, ctx.getString(R.string.toast_pinned_left), Toast.LENGTH_SHORT).show()
         }
-        main.postDelayed({ closeAnimated("X 버튼") }, delay + 180)
+        main.postDelayed({ closeAnimated(R.string.close_x) }, delay + 180)
     }
 
     /**
@@ -1211,7 +1211,7 @@ class PanelDialog(
     private fun refreshNow() {
         if (!NotificationStore.connected) {
             adapter.submit(emptyList())
-            emptyView.text = "설정에서 '알림 접근 허용'을 켜 주세요"
+            emptyView.text = ctx.getString(R.string.empty_need_access)
             emptyView.visibility = View.VISIBLE
             return
         }
@@ -1225,7 +1225,7 @@ class PanelDialog(
         lastSig = sig
         if (first) adapter.submit(NotiAdapter.group(items))
         else animateChange { adapter.submit(NotiAdapter.group(items)) }
-        emptyView.text = "알림이 없어요"
+        emptyView.text = ctx.getString(R.string.empty_no_noti)
         emptyView.visibility = if (adapter.groups.isEmpty()) View.VISIBLE else View.GONE
     }
 
@@ -1252,7 +1252,7 @@ class PanelDialog(
         inputs.forEach { results.putCharSequence(it.resultKey, text) }
         android.app.RemoteInput.addResultsToIntent(inputs, fill, results)
         sendPending(a.actionIntent, fill)
-        Toast.makeText(ctx, "보냈어요", Toast.LENGTH_SHORT).show()
+        Toast.makeText(ctx, ctx.getString(R.string.toast_sent), Toast.LENGTH_SHORT).show()
         hideKeyboard()
     }
 
@@ -1267,7 +1267,7 @@ class PanelDialog(
         if (sbn.notification.flags and Notification.FLAG_AUTO_CANCEL != 0) {
             NotificationStore.dismiss(sbn)
         }
-        closeAnimated("알림 열기")
+        closeAnimated(R.string.close_open_noti)
     }
 
     companion object {

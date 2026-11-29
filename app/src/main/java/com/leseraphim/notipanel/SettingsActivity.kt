@@ -100,11 +100,11 @@ class SettingsActivity : AppCompatActivity() {
             elevation = dp(3f)
             outlineProvider = ViewOutlineProvider.BACKGROUND
             setOnClickListener { finish() }
-            contentDescription = "뒤로"
+            contentDescription = getString(R.string.back)
         }
         header.addView(back, LinearLayout.LayoutParams(dp(44), dp(44)))
         val title = TextView(this).apply {
-            text = "노티패널 설정"
+            text = getString(R.string.settings_title)
             setTextColor(p.text)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 24f)
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
@@ -139,40 +139,40 @@ class SettingsActivity : AppCompatActivity() {
 
         // ── 켜기 ──
         card {
-            swEnable = switchRow(it, "사이드바 켜기", null, false) { on ->
+            swEnable = switchRow(it, getString(R.string.set_enable), null, false) { on ->
                 if (on && !Settings.canDrawOverlays(this)) {
                     swEnable.setChecked(false, true)
-                    Toast.makeText(this, "먼저 '다른 앱 위에 표시'를 허용해 주세요", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, getString(R.string.toast_need_overlay), Toast.LENGTH_SHORT).show()
                     return@switchRow
                 }
                 Prefs.get(this).edit().putBoolean(Prefs.KEY_ENABLED, on).apply()
                 if (on) OverlayService.start(this) else OverlayService.stop(this)
             }
-            navRow(it, "사이드바 5초간 보이기", "위치·크기를 바꾼 뒤 확인할 때") {
+            navRow(it, getString(R.string.set_show5), getString(R.string.set_show5_sub)) {
                 val svc = OverlayService.instance
-                if (svc == null) Toast.makeText(this, "먼저 '사이드바 켜기'를 켜 주세요", Toast.LENGTH_SHORT).show()
+                if (svc == null) Toast.makeText(this, getString(R.string.toast_enable_first), Toast.LENGTH_SHORT).show()
                 else svc.testShow()
             }
         }
 
         // ── 권한 ──
-        label("권한")
+        label(getString(R.string.sec_perm))
         card {
-            rowOverlay = navRow(it, "다른 앱 위에 표시", null) {
+            rowOverlay = navRow(it, getString(R.string.perm_overlay), null) {
                 startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
             }
-            rowListener = navRow(it, "알림 접근", null) {
+            rowListener = navRow(it, getString(R.string.perm_listener), null) {
                 startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
             }
-            rowA11y = navRow(it, "접근성", "키보드 위 표시 · 터치 즉시 전달 · 배경 따라 명암 (추천)") {
+            rowA11y = navRow(it, getString(R.string.perm_a11y), getString(R.string.perm_a11y_sub)) {
                 startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
             }
-            rowFix = navRow(it, "권한 한 번에 복구", "루트로 꺼진 권한을 다시 켜요") {
-                Toast.makeText(this, "루트로 권한 복구 중…", Toast.LENGTH_SHORT).show()
+            rowFix = navRow(it, getString(R.string.perm_fix), getString(R.string.perm_fix_sub)) {
+                Toast.makeText(this, getString(R.string.toast_fixing), Toast.LENGTH_SHORT).show()
                 PermissionFixer.restore(this) { ok ->
                     runOnUiThread {
                         Toast.makeText(
-                            this, if (ok) "권한을 다시 켰어요" else "실패: KernelSU에서 루트 허용을 확인해 주세요",
+                            this, if (ok) getString(R.string.toast_fix_ok) else getString(R.string.toast_fix_fail),
                             Toast.LENGTH_LONG
                         ).show()
                         refreshState()
@@ -185,23 +185,23 @@ class SettingsActivity : AppCompatActivity() {
         keepInfo = footer("").apply { setTextIsSelectable(true) }
 
         // ── 모양 ──
-        label("모양")
+        label(getString(R.string.sec_look))
         lateinit var leftRow: Row
         lateinit var swLeft: OsSwitch
         lateinit var modeInfo: TextView
         fun showModeInfo(button: Boolean) {
-            modeInfo.text = if (button) "버튼식: 톡 누르면 패널, 꾹 누른 채 끌면 화면 어디든 옮길 수 있어요"
-                            else "사이드바식: 화면 가장자리 막대를 안쪽으로 밀면 패널이 열려요"
+            modeInfo.text = if (button) getString(R.string.mode_button_info)
+                            else getString(R.string.mode_bar_info)
             swLeft.isEnabled = !button
             leftRow.view.isEnabled = !button
             leftRow.title.alpha = if (button) 0.35f else 1f
         }
         card {
-            segmentRow(it, listOf("사이드바식", "버튼식"), if (Prefs.buttonMode(this)) 1 else 0) { i ->
+            segmentRow(it, listOf(getString(R.string.mode_bar), getString(R.string.mode_button)), if (Prefs.buttonMode(this)) 1 else 0) { i ->
                 Prefs.get(this).edit().putBoolean(Prefs.KEY_BUTTON_MODE, i == 1).apply()
                 showModeInfo(i == 1)
             }
-            swLeft = switchRow(it, "사이드바를 왼쪽에", null, Prefs.sideLeft(this)) { c ->
+            swLeft = switchRow(it, getString(R.string.set_left), null, Prefs.sideLeft(this)) { c ->
                 Prefs.get(this).edit().putBoolean(Prefs.KEY_SIDE_LEFT, c).apply()
             }
             leftRow = lastRow!!
@@ -210,59 +210,59 @@ class SettingsActivity : AppCompatActivity() {
         showModeInfo(Prefs.buttonMode(this))
 
         // ── 언제 보일지 ──
-        label("표시")
+        label(getString(R.string.sec_display))
         card {
-            segmentRow(it, listOf("상시", "알림 왔을 때만"), if (Prefs.showNotiOnly(this)) 1 else 0) { i ->
+            segmentRow(it, listOf(getString(R.string.show_always), getString(R.string.show_noti_only)), if (Prefs.showNotiOnly(this)) 1 else 0) { i ->
                 Prefs.get(this).edit().putBoolean(Prefs.KEY_SHOW_NOTI_ONLY, i == 1).apply()
             }
         }
-        footer("알림 왔을 때만: 지울 수 있는 알림이 있을 때만 사이드바(버튼)가 나타나요. 모두 지우면 사라져요. (음악·충전 같은 고정 알림은 안 셈)")
+        footer(getString(R.string.footer_noti_only))
 
         // ── 사이드바 ──
-        label("사이드바")
+        label(getString(R.string.sec_sidebar))
         card {
-            switchRow(it, "명암 자동 조절", "배경이 밝으면 진하게, 어두우면 밝게 (끄면 회색 고정·배터리 절약)", Prefs.autoTone(this)) { c ->
+            switchRow(it, getString(R.string.auto_tone), getString(R.string.auto_tone_sub), Prefs.autoTone(this)) { c ->
                 Prefs.get(this).edit().putBoolean(Prefs.KEY_AUTO_TONE, c).apply()
             }
-            sliderRow(it, "진하기", null, 50, 100, Prefs.opacity(this), Prefs.KEY_OPACITY) { "$it%" }
-            sliderRow(it, "위치", "화면 위에서부터", 5, 95, Prefs.barPos(this), Prefs.KEY_BAR_POS) { "$it%" }
-            sliderRow(it, "길이", "화면 높이 기준", 3, 30, Prefs.barLen(this), Prefs.KEY_BAR_LEN) { "$it%" }
-            sliderRow(it, "두께", null, 2, 14, Prefs.barW(this), Prefs.KEY_BAR_W) { "${it}dp" }
+            sliderRow(it, getString(R.string.opacity), null, 50, 100, Prefs.opacity(this), Prefs.KEY_OPACITY) { "$it%" }
+            sliderRow(it, getString(R.string.position), getString(R.string.position_sub), 5, 95, Prefs.barPos(this), Prefs.KEY_BAR_POS) { "$it%" }
+            sliderRow(it, getString(R.string.length), getString(R.string.length_sub), 3, 30, Prefs.barLen(this), Prefs.KEY_BAR_LEN) { "$it%" }
+            sliderRow(it, getString(R.string.thickness), null, 2, 14, Prefs.barW(this), Prefs.KEY_BAR_W) { "${it}dp" }
         }
 
         // ── 패널 ──
-        label("알림 패널")
+        label(getString(R.string.sec_panel))
         card {
-            switchRow(it, "아래 알림 겹치기 효과", "알림이 많을 때 X 버튼 줄에 카드가 쌓여요", Prefs.stackOn(this)) { c ->
+            switchRow(it, getString(R.string.stack), getString(R.string.stack_sub), Prefs.stackOn(this)) { c ->
                 Prefs.get(this).edit().putBoolean(Prefs.KEY_STACK, c).apply()
             }
-            switchRow(it, "고정 알림 숨기기", "음악·충전·실행 중 같은 지울 수 없는 알림", Prefs.hideOngoing(this)) { c ->
+            switchRow(it, getString(R.string.hide_ongoing), getString(R.string.hide_ongoing_sub), Prefs.hideOngoing(this)) { c ->
                 Prefs.get(this).edit().putBoolean(Prefs.KEY_HIDE_ONGOING, c).apply()
             }
         }
-        label("블러 관련")
+        label(getString(R.string.sec_blur))
         card {
-            switchRow(it, "실시간 블러 (화면 전체)", "패널 뒤 화면 전체를 실시간으로 흐리게 (켜면 캡처 블러 대신 사용)", Prefs.sysBlur(this)) { c ->
+            switchRow(it, getString(R.string.sys_blur), getString(R.string.sys_blur_sub), Prefs.sysBlur(this)) { c ->
                 Prefs.get(this).edit().putBoolean(Prefs.KEY_SYS_BLUR, c).apply()
             }
-            switchRow(it, "패널 배경 블러", "뒤 화면을 찍어 뿌옇게 (끄면 반투명 배경·배터리 절약)", Prefs.panelShot(this)) { c ->
+            switchRow(it, getString(R.string.panel_shot), getString(R.string.panel_shot_sub), Prefs.panelShot(this)) { c ->
                 Prefs.get(this).edit().putBoolean(Prefs.KEY_PANEL_SHOT, c).apply()
             }
-            sliderRow(it, "노티바 진하기", "0 = 밝은 유리, 100 = 짙은 회색", 0, 100, Prefs.cardDark(this), Prefs.KEY_CARD) { "$it%" }
-            sliderRow(it, "패널 블러(뿌옇기)", null, 0, 150, Prefs.blur(this), Prefs.KEY_BLUR) { "$it" }
-            sliderRow(it, "패널 투명도", "높을수록 뒤 화면이 잘 비쳐요", 0, 100, Prefs.panelClear(this), Prefs.KEY_CLEAR) { "$it%" }
+            sliderRow(it, getString(R.string.card_dark), getString(R.string.card_dark_sub), 0, 100, Prefs.cardDark(this), Prefs.KEY_CARD) { "$it%" }
+            sliderRow(it, getString(R.string.panel_blur), null, 0, 150, Prefs.blur(this), Prefs.KEY_BLUR) { "$it" }
+            sliderRow(it, getString(R.string.panel_clear), getString(R.string.panel_clear_sub), 0, 100, Prefs.panelClear(this), Prefs.KEY_CLEAR) { "$it%" }
         }
 
         // ── 상태 ──
-        label("상태")
+        label(getString(R.string.sec_status))
         homeInfo = footer("", top = 0)
         val wm = getSystemService(WindowManager::class.java)
         footer(when {
-            Build.VERSION.SDK_INT < 31 -> "이 기기는 안드로이드 12 미만이라 블러 대신 반투명 배경을 써요."
-            !wm.isCrossWindowBlurEnabled -> "지금은 시스템 블러가 꺼져 있어요(절전 모드 등). 반투명 배경으로 표시돼요."
-            else -> "블러 지원됨"
+            Build.VERSION.SDK_INT < 31 -> getString(R.string.blur_old)
+            !wm.isCrossWindowBlurEnabled -> getString(R.string.blur_off)
+            else -> getString(R.string.blur_ok)
         }, top = 4)
-        footer("홈 화면에서는 아무것도 안 떠요. 다른 앱을 켜면 화면 끝에 사이드바가 나오고, 안쪽으로 밀면 알림 패널이 열려요.", top = 4)
+        footer(getString(R.string.footer_howto), top = 4)
     }
 
     // ───────── 구성 도우미 ─────────
@@ -471,19 +471,19 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun refreshState() {
         val overlayOk = Settings.canDrawOverlays(this)
-        rowOverlay.value.text = if (overlayOk) "허용됨" else "허용 필요"
+        rowOverlay.value.text = if (overlayOk) getString(R.string.allowed) else getString(R.string.need_allow)
         rowOverlay.value.setTextColor(if (overlayOk) p.sub else p.blue)
 
         val cn = ComponentName(this, NotiListenerService::class.java).flattenToString()
         val listenerOk = Settings.Secure.getString(contentResolver, "enabled_notification_listeners")
             ?.contains(cn) == true
-        rowListener.value.text = if (listenerOk) "허용됨" else "허용 필요"
+        rowListener.value.text = if (listenerOk) getString(R.string.allowed) else getString(R.string.need_allow)
         rowListener.value.setTextColor(if (listenerOk) p.sub else p.blue)
 
         val a11yCn = ComponentName(this, A11yService::class.java).flattenToString()
         val a11yOk = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
             ?.contains(a11yCn) == true
-        rowA11y.value.text = if (a11yOk) "켜짐" else "꺼짐"
+        rowA11y.value.text = if (a11yOk) getString(R.string.state_on) else getString(R.string.state_off)
         rowA11y.value.setTextColor(if (a11yOk) p.sub else p.blue)
 
         // 루트 되는 폰에서만 루트 버튼 보이기 + 권한 자동 유지 상태 안내
@@ -492,14 +492,14 @@ class SettingsActivity : AppCompatActivity() {
             runOnUiThread {
                 rowFix.setVisible(rooted)
                 keepInfo.text = when {
-                    secureOk -> "재부팅 후 권한 자동 유지: 켜짐 ✓"
-                    rooted -> "루트로 재부팅 때마다 권한을 자동 복구해요"
-                    else -> "재부팅 후 접근성이 풀리면, PC에 폰을 연결하고 아래 명령을 한 번만 실행하세요. 그다음부턴 앱이 스스로 다시 켜요.\n\nadb shell pm grant $packageName android.permission.WRITE_SECURE_SETTINGS"
+                    secureOk -> getString(R.string.keep_secure)
+                    rooted -> getString(R.string.keep_root)
+                    else -> getString(R.string.keep_adb, packageName)
                 }
             }
         }
 
-        homeInfo.text = A11yService.status()
+        homeInfo.text = A11yService.status(this)
 
         val on = Prefs.enabled(this) && overlayOk
         swEnable.setChecked(on)

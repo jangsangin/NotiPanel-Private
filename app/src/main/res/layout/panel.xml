@@ -20,7 +20,7 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:gravity="center"
-        android:text="알림이 없어요"
+        android:text="@string/empty_no_noti"
         android:textColor="#CCFFFFFF"
         android:textSize="16sp"
         android:visibility="gone" />

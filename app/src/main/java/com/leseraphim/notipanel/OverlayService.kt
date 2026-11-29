@@ -38,7 +38,7 @@ class OverlayService : Service() {
         private const val NOTI_ID = 1
 
         /** 패널이 마지막으로 닫힌 이유 (상태 알림에 표시) */
-        var lastCloseReason = "-"
+        var lastCloseReason = 0
 
         /** 설정의 '테스트로 보이기' 버튼용 */
         var instance: OverlayService? = null
@@ -88,7 +88,7 @@ class OverlayService : Service() {
                     // 홈 키·홈 제스처·최근 앱: 패널 닫고 홈 여부 다시 확인
                     val reason = i.getStringExtra("reason")
                     if (reason == "homekey" || reason == "recentapps" || reason == "gestureNav") {
-                        if (panel != null) { lastCloseReason = "홈/최근 앱 키" }
+                        if (panel != null) { lastCloseReason = R.string.close_home_recents }
                         panel?.dismissNow(); panel = null
                         handler.postDelayed({ checkHomeNow() }, 250)
                     }
@@ -149,7 +149,7 @@ class OverlayService : Service() {
             if (!PermissionFixer.restoreNoRoot(this)) PermissionFixer.restore(this)
         }
         if (A11yService.instance == null) {
-            Toast.makeText(this, "접근성을 켜야 사이드바가 키보드 위에 보여요", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, getString(R.string.toast_a11y_keyboard), Toast.LENGTH_LONG).show()
         }
     }
 
@@ -178,7 +178,7 @@ class OverlayService : Service() {
         // 예전 채널(아이콘 뱃지 뜨던 것) 정리
         listOf("overlay", "status", "status_nobadge").forEach { runCatching { nm.deleteNotificationChannel(it) } }
         nm.createNotificationChannel(
-            NotificationChannel(CHANNEL, "사이드바 상태", NotificationManager.IMPORTANCE_LOW).apply {
+            NotificationChannel(CHANNEL, getString(R.string.channel_status), NotificationManager.IMPORTANCE_LOW).apply {
                 setShowBadge(false)          // 앱 아이콘에 뱃지 안 붙게
             }
         )
@@ -199,19 +199,20 @@ class OverlayService : Service() {
             this, 0, Intent(this, SettingsActivity::class.java), PendingIntent.FLAG_IMMUTABLE
         )
         val method = when {
-            A11yService.instance != null -> "접근성 ✓"
-            rootWatcher?.rootOk == true -> "루트 ✓ (키보드 위엔 안 보임)"
-            rootWatcher?.rootOk == false -> "✗ 감지 불가(항상 표시 중) — 접근성을 켜 주세요"
-            else -> "루트 확인 중…"
+            A11yService.instance != null -> getString(R.string.detect_a11y)
+            rootWatcher?.rootOk == true -> getString(R.string.detect_root_ok)
+            rootWatcher?.rootOk == false -> getString(R.string.detect_fail)
+            else -> getString(R.string.detect_root_checking)
         }
-        val where = if (A11yService.onHome) "홈" else "다른 앱"
-        val bar = if (shown) "보임" else "숨김"
+        val where = if (A11yService.onHome) getString(R.string.where_home) else getString(R.string.where_other)
+        val bar = if (shown) getString(R.string.bar_shown) else getString(R.string.bar_hidden)
         return Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_touch)
-            .setContentTitle("노티패널 · 사이드바 $bar")
-            .setContentText("감지: $method")
+            .setContentTitle(getString(R.string.status_title, bar))
+            .setContentText(getString(R.string.status_text, method))
             .setStyle(Notification.BigTextStyle().bigText(
-                "감지: $method\n지금 화면: $where (${A11yService.currentPkg()})\n사이드바: $bar\n패널 마지막 닫힘: $lastCloseReason"
+                getString(R.string.status_big, method, where, A11yService.currentPkg(), bar,
+                    if (lastCloseReason != 0) getString(lastCloseReason) else "-")
             ))
             .setContentIntent(open)
             .setOngoing(true)
@@ -336,7 +337,7 @@ class OverlayService : Service() {
         root.visibility = View.GONE
 
         runCatching { bwm.addView(root, lp) }.onFailure {
-            Toast.makeText(this, "사이드바를 띄우지 못했어요: ${it.message}", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, getString(R.string.toast_bar_fail, it.message ?: ""), Toast.LENGTH_LONG).show()
             return
         }
         barWm = bwm; barRoot = root; barView = bar; barLp = lp
@@ -348,7 +349,7 @@ class OverlayService : Service() {
         val noDetect = A11yService.instance == null && rootWatcher?.rootOk == false
         // 잠금화면이거나 상단 알림창이 내려와 있으면 바로 숨김 (패널도 닫음)
         if (locked || A11yService.shadeOpen) {
-            if (panel != null) { lastCloseReason = if (locked) "잠금화면" else "상단 알림창 열림" }
+            if (panel != null) { lastCloseReason = if (locked) R.string.close_lock else R.string.close_shade }
             panel?.dismissNow(); panel = null
             setShown(false, animate = false)
             return
@@ -358,7 +359,7 @@ class OverlayService : Service() {
         val want = forceShow || ((noDetect || !A11yService.onHome) && notiOk)
         // 홈으로 가면 패널도 바로 사라짐 (답장 중이어도 키보드와 함께 닫음)
         if (!want && panel != null) {
-            lastCloseReason = "홈 화면 감지"
+            lastCloseReason = R.string.close_home
             panel?.dismissNow(); panel = null
         }
         // 숨길 때(홈으로 갈 때)는 애니메이션 없이 바로
@@ -434,7 +435,7 @@ class OverlayService : Service() {
                     downX = e.rawX; downY = e.rawY; downT = e.eventTime; fired = false
                     // 패널이 열려 있으면 사이드바를 건드리는 순간 패널 닫기 (패널 바깥 터치와 같게)
                     if (panel?.isShowing == true) {
-                        panel?.closeAnimated("사이드바 터치")
+                        panel?.closeAnimated(R.string.close_bar)
                         fired = true
                         return true
                     }
@@ -608,7 +609,7 @@ class OverlayService : Service() {
     private fun checkHomeNow() {
         val a11y = A11yService.instance ?: return
         if (a11y.homeVisibleNow()) {
-            if (panel != null) { lastCloseReason = "홈 화면 감지"; panel?.dismissNow(); panel = null }
+            if (panel != null) { lastCloseReason = R.string.close_home; panel?.dismissNow(); panel = null }
             setShown(false, animate = false)
         }
     }
@@ -623,7 +624,7 @@ class OverlayService : Service() {
 
     private fun openPanel(from: View) {
         // 이미 열려 있으면 (버튼식 등) 다시 누르면 닫기
-        if (panel?.isShowing == true) { panel?.closeAnimated("사이드바 터치"); return }
+        if (panel?.isShowing == true) { panel?.closeAnimated(R.string.close_bar); return }
         if (opening) return
         opening = true
         NotificationStore.resync()   // 상단 알림창과 똑같이 맞춘 뒤 열기
