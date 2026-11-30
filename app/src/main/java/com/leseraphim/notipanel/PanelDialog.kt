@@ -489,6 +489,8 @@ class PanelDialog(
     /** @return true = 창을 가림 방식으로 줄였음 (호출한 쪽에서 목록 위치 보정 안 함) */
     private fun fitHeight(onlyIfChangedBy: Int = 0, growOnly: Boolean = false, viaInset: Boolean = false): Boolean {
         if (keyboardWatch) return false   // 답장 중(키보드 위로 옮긴 상태)엔 크기·위치 유지
+        // 다 지워서 닫히는 중: 빈 패널 기본 크기(200dp)로 바뀌지 않게 지금 크기 그대로 닫음
+        if (closing || emptyClosing) return false
         val gap = dp(10)
         // 지워지는 중인 카드(위치 없음)는 빼고, 실제 0·1번 카드로 계산
         var first: View? = null
@@ -874,6 +876,8 @@ class PanelDialog(
     private fun clearAllAndClose() {
         val clearable = shownItems().filter { it.isClearable }
         NotificationStore.removeListener(storeListener)   // 지우는 동안 목록 깜빡임 방지
+        main.removeCallbacks(refreshRunnable)             // 이미 예약된 목록 갱신도 취소 (빈 패널 크기로 바뀌는 것 방지)
+        emptyClosing = true
         var delay = 0L
         for (i in list.childCount - 1 downTo 0) {
             val c = list.getChildAt(i)
@@ -1316,8 +1320,12 @@ class PanelDialog(
     }
 
     /** 알림이 하나도 안 남았을 때: '알림 없음' 문구 없이 잠깐 뒤 닫힘 애니메이션 */
+    /** 알림을 다 지워서 곧 닫힘 (크기 변경 막기) */
+    private var emptyClosing = false
+
     private fun closeWhenEmpty() {
         if (closing) return
+        emptyClosing = true
         main.removeCallbacks(refreshRunnable)
         emptyView.visibility = View.GONE
         main.postDelayed({ if (adapter.itemCount == 0) closeAnimated(R.string.close_last_cleared) }, 220)
