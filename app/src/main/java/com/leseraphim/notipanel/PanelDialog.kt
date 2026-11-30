@@ -87,7 +87,9 @@ class PanelDialog(
      * (창 영역 전체가 뿌옇게 되는 '창 뒤 블러' 방식일 때만 예전처럼 창 크기를 바꿈)
      */
     private var inset = 0f
-    private var insetAnim: ValueAnimator? = null
+    /** 윗선이 내려오는 중 (카드 이동과 같은 시계 moveT로 움직임) */
+    private var insetActive = false
+    private var insetFrom = 0f
     private lateinit var root: FrameLayout
     private lateinit var tintView: View
     private val canInset get() = !(blurOk && !behindBlur)
@@ -276,8 +278,8 @@ class PanelDialog(
 
     private fun placeWindow(y: Int, h: Int) {
         val w = window ?: return
-        if (inset != 0f || insetAnim != null) {   // 창을 실제로 바꾸면 가림은 풀고 원래대로
-            insetAnim?.cancel(); insetAnim = null
+        if (inset != 0f || insetActive) {   // 창을 실제로 바꾸면 가림은 풀고 원래대로
+            insetActive = false
             applyInset(0f)
         }
         val lp = w.attributes
@@ -351,7 +353,7 @@ class PanelDialog(
         val closeBtn = content.findViewById<View>(R.id.close)
         if (on) {
             // 가려서 작게 보이던 상태면 먼저 창을 실제 크기로 맞춤 (키보드 따라 움직일 때 어긋남 방지)
-            if (inset != 0f || insetAnim != null) placeWindow(top, bottom - top)
+            if (inset != 0f || insetActive) placeWindow(top, bottom - top)
             imeSeen = false
             lastIme = 0
             replyAnchor = anchor
@@ -524,7 +526,7 @@ class PanelDialog(
     }
 
     private var insetGoal = 0f
-    private fun insetTarget() = if (insetAnim != null) insetGoal else inset
+    private fun insetTarget() = if (insetActive) insetGoal else inset
 
     /** 가린 높이 적용: 테두리·배경·목록을 함께 내림 (창은 그대로) */
     private fun applyInset(v: Float) {
@@ -535,23 +537,23 @@ class PanelDialog(
         list.invalidate()
     }
 
-    /** 카드 이동과 같은 시간·곡선으로 패널 윗선을 내림 → 남은 카드는 제자리, 윗선만 스르륵 */
+    /**
+     * 패널 윗선을 내림: 따로 애니메이션을 돌리지 않고 카드 이동 진행도(moveT)에 묶음
+     * → 카드 이동이 몇 화면 늦게 시작돼도 윗선도 같이 기다림 (카드만 꺼졌다 올라오는 현상 없음)
+     */
     private fun animateInset(to: Float) {
-        insetAnim?.cancel()
+        insetFrom = inset
         insetGoal = to
-        val from = inset
-        insetAnim = ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = 300; interpolator = moveInterp
-            addUpdateListener { applyInset(from + (to - from) * (it.animatedValue as Float)) }
-            addListener(object : android.animation.AnimatorListenerAdapter() {
-                private var cancelled = false
-                override fun onAnimationCancel(a: android.animation.Animator) { cancelled = true }
-                override fun onAnimationEnd(a: android.animation.Animator) {
-                    if (!cancelled) { applyInset(to); insetAnim = null }
-                }
-            })
-            start()
-        }
+        insetActive = true
+        // 이어지는 카드 이동이 없으면(마무리 단계에서 크기만 바뀐 경우) 시계를 새로 돌림
+        if (pendingOld == null && moveAnim?.isRunning != true) startMove()
+        else syncInset()
+    }
+
+    /** 지금 카드 이동 진행도에 맞춰 윗선 위치 적용 */
+    private fun syncInset() {
+        if (!insetActive) return
+        applyInset(insetFrom + (insetGoal - insetFrom) * moveInterp.getInterpolation(moveT))
     }
 
     private fun animateOpen() {
@@ -1088,6 +1090,8 @@ class PanelDialog(
         // (예전엔 첫 화면이 이동 끝(1) 상태로 그려져 카드가 새 자리로 한 번 튀었다 돌아옴)
         moveAnim?.cancel(); moveAnim = null
         moveT = 0f
+        // 윗선이 내려오는 중이었으면 지금 위치에서 이어서 (카드도 지금 보이는 자리에서 다시 출발)
+        if (insetActive) insetFrom = inset
         change()
         refitAfterLayout(allowShrink)
     }
@@ -1134,6 +1138,7 @@ class PanelDialog(
             duration = 300
             addUpdateListener {
                 moveT = it.animatedValue as Float
+                syncInset()
                 if (winShift != 0f && shiftAnim == null)
                     list.translationY = winShift * (1f - moveInterp.getInterpolation(moveT))
                 list.invalidate()
@@ -1144,6 +1149,7 @@ class PanelDialog(
                 override fun onAnimationEnd(a: android.animation.Animator) {
                     // 새 이동이 이어받아 취소된 경우: 정리(settle)하면 새로 잡은 이동값이 지워져 카드가 툭 튐 → 건너뜀
                     if (cancelled) return
+                    if (insetActive) { applyInset(insetGoal); insetActive = false }
                     if (shiftAnim == null && winShift != 0f) { list.translationY = 0f; winShift = 0f }
                     settle()
                 }
@@ -1165,9 +1171,6 @@ class PanelDialog(
         vto.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
             override fun onPreDraw(): Boolean {
                 if (list.viewTreeObserver.isAlive) list.viewTreeObserver.removeOnPreDrawListener(this)
-                // 윗선이 내려오는 중에 목록이 또 바뀌면(시스템이 지운 알림을 뒤늦게 알려줄 때 등)
-                // 카드 이동이 이 화면부터 다시 시작되므로 윗선도 같은 시점에 다시 시작 → 끝에서 살짝 튀는 것 방지
-                if (insetAnim != null) animateInset(insetGoal)
                 val oldTop = top
                 val viaInset = fitHeight(onlyIfChangedBy = dp(6), growOnly = !allowShrink, viaInset = true)
                 if (viaInset) return true   // 창은 그대로 → 건너뛸 화면 없음
