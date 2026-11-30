@@ -17,6 +17,7 @@
     <string name="close_back">返回</string>
     <string name="close_x">X 掣</string>
     <string name="close_open_noti">打開咗通知</string>
+    <string name="close_last_cleared">清除咗最後一個通知</string>
     <string name="close_home_recents">主畫面／最近 App 掣</string>
     <string name="close_lock">鎖機畫面</string>
     <string name="close_shade">拉低咗通知欄</string>

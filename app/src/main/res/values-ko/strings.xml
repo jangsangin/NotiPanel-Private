@@ -17,6 +17,7 @@
     <string name="close_back">뒤로가기</string>
     <string name="close_x">X 버튼</string>
     <string name="close_open_noti">알림 열기</string>
+    <string name="close_last_cleared">마지막 알림 지움</string>
     <string name="close_home_recents">홈/최근 앱 키</string>
     <string name="close_lock">잠금화면</string>
     <string name="close_shade">상단 알림창 열림</string>

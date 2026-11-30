@@ -17,6 +17,7 @@
     <string name="close_back">返回</string>
     <string name="close_x">X 按钮</string>
     <string name="close_open_noti">打开通知</string>
+    <string name="close_last_cleared">已清除最后一条通知</string>
     <string name="close_home_recents">主屏幕/最近任务键</string>
     <string name="close_lock">锁屏</string>
     <string name="close_shade">下拉通知栏已打开</string>

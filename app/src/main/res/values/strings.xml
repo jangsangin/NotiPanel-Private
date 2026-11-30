@@ -17,6 +17,7 @@
     <string name="close_back">Back</string>
     <string name="close_x">X button</string>
     <string name="close_open_noti">Opened notification</string>
+    <string name="close_last_cleared">Last notification cleared</string>
     <string name="close_home_recents">Home/Recents key</string>
     <string name="close_lock">Lock screen</string>
     <string name="close_shade">Notification shade opened</string>

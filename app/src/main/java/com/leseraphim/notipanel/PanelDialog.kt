@@ -689,6 +689,8 @@ class PanelDialog(
                 val g = adapter.groups.getOrNull(pos) ?: return
                 animateChange(allowShrink = true) { adapter.removeAt(pos) }
                 NotificationStore.dismissMany(g.items.filter { it.isClearable })
+                // 마지막 알림을 지웠으면 카드가 빠져나간 뒤 패널 자동으로 닫기
+                if (adapter.itemCount == 0) closeWhenEmpty()
             }
 
             override fun onSelectedChanged(vh: RecyclerView.ViewHolder?, state: Int) {
@@ -1223,10 +1225,21 @@ class PanelDialog(
         if (sig == lastSig && adapter.itemCount > 0) return
         val first = lastSig.isEmpty()
         lastSig = sig
+        val hadItems = adapter.itemCount > 0
         if (first) adapter.submit(NotiAdapter.group(items))
         else animateChange { adapter.submit(NotiAdapter.group(items)) }
         emptyView.text = ctx.getString(R.string.empty_no_noti)
+        // 다른 곳(상단 알림창, 알림 열기 등)에서 마지막 알림이 사라져도 자동으로 닫기
+        if (hadItems && adapter.itemCount == 0) { closeWhenEmpty(); return }
         emptyView.visibility = if (adapter.groups.isEmpty()) View.VISIBLE else View.GONE
+    }
+
+    /** 알림이 하나도 안 남았을 때: '알림 없음' 문구 없이 잠깐 뒤 닫힘 애니메이션 */
+    private fun closeWhenEmpty() {
+        if (closing) return
+        main.removeCallbacks(refreshRunnable)
+        emptyView.visibility = View.GONE
+        main.postDelayed({ if (adapter.itemCount == 0) closeAnimated(R.string.close_last_cleared) }, 220)
     }
 
     private fun sendPending(pi: android.app.PendingIntent?, fill: android.content.Intent? = null) {

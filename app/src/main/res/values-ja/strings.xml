@@ -17,6 +17,7 @@
     <string name="close_back">戻る</string>
     <string name="close_x">Xボタン</string>
     <string name="close_open_noti">通知を開いた</string>
+    <string name="close_last_cleared">最後の通知を削除</string>
     <string name="close_home_recents">ホーム/履歴キー</string>
     <string name="close_lock">ロック画面</string>
     <string name="close_shade">通知シェードが開いた</string>
