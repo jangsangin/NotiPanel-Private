@@ -1084,6 +1084,10 @@ class PanelDialog(
         }
         moveDelta.clear(); newIds.clear()
         pendingOld = old
+        // 첫 화면부터 '예전 자리'에서 시작하도록 진행도를 미리 0으로
+        // (예전엔 첫 화면이 이동 끝(1) 상태로 그려져 카드가 새 자리로 한 번 튀었다 돌아옴)
+        moveAnim?.cancel(); moveAnim = null
+        moveT = 0f
         change()
         refitAfterLayout(allowShrink)
     }
@@ -1135,7 +1139,11 @@ class PanelDialog(
                 list.invalidate()
             }
             addListener(object : android.animation.AnimatorListenerAdapter() {
+                private var cancelled = false
+                override fun onAnimationCancel(a: android.animation.Animator) { cancelled = true }
                 override fun onAnimationEnd(a: android.animation.Animator) {
+                    // 새 이동이 이어받아 취소된 경우: 정리(settle)하면 새로 잡은 이동값이 지워져 카드가 툭 튐 → 건너뜀
+                    if (cancelled) return
                     if (shiftAnim == null && winShift != 0f) { list.translationY = 0f; winShift = 0f }
                     settle()
                 }
