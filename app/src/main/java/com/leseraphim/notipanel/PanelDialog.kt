@@ -1165,6 +1165,9 @@ class PanelDialog(
         vto.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
             override fun onPreDraw(): Boolean {
                 if (list.viewTreeObserver.isAlive) list.viewTreeObserver.removeOnPreDrawListener(this)
+                // 윗선이 내려오는 중에 목록이 또 바뀌면(시스템이 지운 알림을 뒤늦게 알려줄 때 등)
+                // 카드 이동이 이 화면부터 다시 시작되므로 윗선도 같은 시점에 다시 시작 → 끝에서 살짝 튀는 것 방지
+                if (insetAnim != null) animateInset(insetGoal)
                 val oldTop = top
                 val viaInset = fitHeight(onlyIfChangedBy = dp(6), growOnly = !allowShrink, viaInset = true)
                 if (viaInset) return true   // 창은 그대로 → 건너뛸 화면 없음
