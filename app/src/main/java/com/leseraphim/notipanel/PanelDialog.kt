@@ -81,6 +81,17 @@ class PanelDialog(
 
     private val storeListener: () -> Unit = { scheduleRefresh() }
 
+    /**
+     * 알림을 지워 패널이 작아질 때: 창 크기는 그대로 두고 위쪽을 가려서 작아 보이게 함 (가린 높이)
+     * → 창 크기·위치를 바꿀 때 내용과 한 박자 어긋나며 위로 튀는 현상이 없음
+     * (창 영역 전체가 뿌옇게 되는 '창 뒤 블러' 방식일 때만 예전처럼 창 크기를 바꿈)
+     */
+    private var inset = 0f
+    private var insetAnim: ValueAnimator? = null
+    private lateinit var root: FrameLayout
+    private lateinit var tintView: View
+    private val canInset get() = !(blurOk && !behindBlur)
+
     init {
         val wm = ctx.getSystemService(WindowManager::class.java)
         val b = wm.currentWindowMetrics.bounds
@@ -96,11 +107,11 @@ class PanelDialog(
             if (!wm.isCrossWindowBlurEnabled) android.widget.Toast.makeText(ctx, ctx.getString(R.string.toast_live_blur_off), android.widget.Toast.LENGTH_SHORT).show()
         }
 
-        val root = FrameLayout(ctx)
-        // 둥근 패널 모양으로 안쪽 전부 자르기
+        root = FrameLayout(ctx)
+        // 둥근 패널 모양으로 안쪽 전부 자르기 (위쪽 가린 높이만큼은 빼고)
         root.outlineProvider = object : android.view.ViewOutlineProvider() {
             override fun getOutline(v: View, o: android.graphics.Outline) =
-                o.setRoundRect(0, 0, v.width, v.height, corner)
+                o.setRoundRect(0, inset.toInt(), v.width, v.height, corner)
         }
         root.clipToOutline = true
         if (useShot) {
@@ -116,15 +127,21 @@ class PanelDialog(
         }
         // 색 막: 투명도가 낮을수록 진한 회색이 덮임 + 얇은 빛 테두리
         val tintA = ((100 - clearness.coerceIn(0, 100)) * 2.3f).toInt()
-        root.addView(View(ctx).apply {
-            background = GradientDrawable(
-                GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(Color.argb(tintA, 95, 95, 95), Color.argb((tintA + 15).coerceAtMost(255), 55, 55, 55))
-            ).apply {
-                cornerRadius = corner
-                setStroke((1 * density).toInt().coerceAtLeast(1), Color.argb(70, 255, 255, 255))
+        val tintBg = GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(Color.argb(tintA, 95, 95, 95), Color.argb((tintA + 15).coerceAtMost(255), 55, 55, 55))
+        ).apply {
+            cornerRadius = corner
+            setStroke((1 * density).toInt().coerceAtLeast(1), Color.argb(70, 255, 255, 255))
+        }
+        // 색 막은 직접 그림: 위쪽 가린 높이만큼 내려서 그려야 테두리·둥근 모서리가 함께 내려옴
+        tintView = object : View(ctx) {
+            override fun onDraw(c: android.graphics.Canvas) {
+                tintBg.setBounds(0, inset.toInt(), width, height)
+                tintBg.draw(c)
             }
-        }, FrameLayout.LayoutParams(-1, -1))
+        }.apply { setWillNotDraw(false) }
+        root.addView(tintView, FrameLayout.LayoutParams(-1, -1))
         content = LayoutInflater.from(ctx).inflate(R.layout.panel, root, false)
         root.addView(content, FrameLayout.LayoutParams(-1, -1))
         // 입력칸에서 포커스를 뺄 때 받아줄 빈 칸 (목록에 주면 다시 입력칸으로 넘어가 버림)
@@ -259,6 +276,10 @@ class PanelDialog(
 
     private fun placeWindow(y: Int, h: Int) {
         val w = window ?: return
+        if (inset != 0f || insetAnim != null) {   // 창을 실제로 바꾸면 가림은 풀고 원래대로
+            insetAnim?.cancel(); insetAnim = null
+            applyInset(0f)
+        }
         val lp = w.attributes
         lp.x = left
         lp.y = y
@@ -329,6 +350,8 @@ class PanelDialog(
         val w = window ?: return
         val closeBtn = content.findViewById<View>(R.id.close)
         if (on) {
+            // 가려서 작게 보이던 상태면 먼저 창을 실제 크기로 맞춤 (키보드 따라 움직일 때 어긋남 방지)
+            if (inset != 0f || insetAnim != null) placeWindow(top, bottom - top)
             imeSeen = false
             lastIme = 0
             replyAnchor = anchor
@@ -461,8 +484,9 @@ class PanelDialog(
      * 패널 높이를 내용에 맞춤: 첫 알림 전체 + 두 번째 알림 + 뒤에 쌓인 카드 여유 + X 버튼.
      * 아래 끝은 고정, 위쪽을 맞춘다. 창 크기는 여기서 한 번만 바뀐다.
      */
-    private fun fitHeight(onlyIfChangedBy: Int = 0, growOnly: Boolean = false) {
-        if (keyboardWatch) return   // 답장 중(키보드 위로 옮긴 상태)엔 크기·위치 유지
+    /** @return true = 창을 가림 방식으로 줄였음 (호출한 쪽에서 목록 위치 보정 안 함) */
+    private fun fitHeight(onlyIfChangedBy: Int = 0, growOnly: Boolean = false, viaInset: Boolean = false): Boolean {
+        if (keyboardWatch) return false   // 답장 중(키보드 위로 옮긴 상태)엔 크기·위치 유지
         val gap = dp(10)
         // 지워지는 중인 카드(위치 없음)는 빼고, 실제 0·1번 카드로 계산
         var first: View? = null
@@ -480,13 +504,54 @@ class PanelDialog(
             maxOf(threeCardHeight(), firstThreeHeight() ?: 0, expandedSlotHeight(),
                 if (adapter.hasSplit) allRowsHeight() else 0).coerceAtMost(maxHeight())
         else need.coerceIn(dp(100), maxHeight())
-        val curH = window?.attributes?.height ?: (bottom - top)
-        val curY = window?.attributes?.y ?: top
+        // 보이는 크기 기준 (위쪽 가린 부분 제외, 가리는 중이면 최종 목표 기준)
+        val target = insetTarget()
+        val winH = window?.attributes?.height ?: (bottom - top)
+        val curH = winH - target.toInt()
+        val curY = (window?.attributes?.y ?: top) + target.toInt()
         if (onlyIfChangedBy > 0 && kotlin.math.abs(h - curH) < onlyIfChangedBy &&
-            kotlin.math.abs((curY + curH) - bottom) < onlyIfChangedBy) return
-        if (growOnly && h <= bottom - top) return
+            kotlin.math.abs((curY + curH) - bottom) < onlyIfChangedBy) return false
+        if (growOnly && h <= bottom - top) return false
+        // 작아질 때: 창은 그대로, 위쪽만 부드럽게 가림
+        if (viaInset && canInset && !closing && h < curH && h <= winH) {
+            top = bottom - h
+            animateInset((winH - h).toFloat())
+            return true
+        }
         top = bottom - h
         placeWindow(top, h)
+        return false
+    }
+
+    private var insetGoal = 0f
+    private fun insetTarget() = if (insetAnim != null) insetGoal else inset
+
+    /** 가린 높이 적용: 테두리·배경·목록을 함께 내림 (창은 그대로) */
+    private fun applyInset(v: Float) {
+        inset = v
+        list.translationY = v
+        root.invalidateOutline()
+        tintView.invalidate()
+        list.invalidate()
+    }
+
+    /** 카드 이동과 같은 시간·곡선으로 패널 윗선을 내림 → 남은 카드는 제자리, 윗선만 스르륵 */
+    private fun animateInset(to: Float) {
+        insetAnim?.cancel()
+        insetGoal = to
+        val from = inset
+        insetAnim = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 300; interpolator = moveInterp
+            addUpdateListener { applyInset(from + (to - from) * (it.animatedValue as Float)) }
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                private var cancelled = false
+                override fun onAnimationCancel(a: android.animation.Animator) { cancelled = true }
+                override fun onAnimationEnd(a: android.animation.Animator) {
+                    if (!cancelled) { applyInset(to); insetAnim = null }
+                }
+            })
+            start()
+        }
     }
 
     private fun animateOpen() {
@@ -590,7 +655,8 @@ class PanelDialog(
             val d = window?.decorView ?: return false
             val x = event.x.toInt()
             val y = event.y.toInt()
-            if (x < 0 || y < 0 || x > d.width || y > d.height) {
+            // 위쪽 가린 부분(패널 밖으로 보이는 곳)을 눌러도 바깥으로 취급
+            if (x < 0 || y < inset.toInt() || x > d.width || y > d.height) {
                 closeAnimated(R.string.close_outside)
                 return true
             }
@@ -778,7 +844,7 @@ class PanelDialog(
                         val next = pull + dy * resist
                         // 방향이 바뀌어 0을 지나면 일반 스크롤로 복귀
                         pull = if (pull != 0f && kotlin.math.sign(next) != kotlin.math.sign(pull)) 0f else next
-                        list.translationY = pull
+                        list.translationY = inset + pull
                         if (pull != 0f) return@setOnTouchListener true
                     }
                 }
@@ -788,7 +854,7 @@ class PanelDialog(
                     if (pull != 0f) {
                         pull = 0f
                         spring = androidx.dynamicanimation.animation.SpringAnimation(
-                            list, androidx.dynamicanimation.animation.DynamicAnimation.TRANSLATION_Y, 0f
+                            list, androidx.dynamicanimation.animation.DynamicAnimation.TRANSLATION_Y, inset
                         ).apply {
                             this.spring.stiffness = androidx.dynamicanimation.animation.SpringForce.STIFFNESS_LOW
                             this.spring.dampingRatio = 0.55f      // 살짝 튕김
@@ -989,7 +1055,7 @@ class PanelDialog(
             val c = list.findViewHolderForAdapterPosition(pos)?.itemView ?: run {
                 list.smoothScrollToPosition(pos); return@postDelayed
             }
-            val limit = list.height - dp(12 + 36 + 10)     // X 버튼 윗선
+            val limit = list.height - dp(12 + 36 + 10) - inset.toInt()     // X 버튼 윗선 (위쪽 가림만큼 목록이 내려가 있음)
             val over = c.bottom - limit
             when {
                 c.top < 0 -> list.smoothScrollBy(0, c.top)
@@ -1034,9 +1100,9 @@ class PanelDialog(
             list.invalidate()
             if (!keyboardWatch) {
                 val oldTop = top
-                fitHeight(onlyIfChangedBy = dp(6))
+                val viaInset = fitHeight(onlyIfChangedBy = dp(6), viaInset = true)
                 val shift = (oldTop - top).toFloat()
-                if (shift != 0f) {
+                if (shift != 0f && !viaInset) {
                     list.translationY += shift
                     ValueAnimator.ofFloat(list.translationY, 0f).apply {
                         duration = 300; interpolator = moveInterp
@@ -1092,7 +1158,8 @@ class PanelDialog(
             override fun onPreDraw(): Boolean {
                 if (list.viewTreeObserver.isAlive) list.viewTreeObserver.removeOnPreDrawListener(this)
                 val oldTop = top
-                fitHeight(onlyIfChangedBy = dp(6), growOnly = !allowShrink)
+                val viaInset = fitHeight(onlyIfChangedBy = dp(6), growOnly = !allowShrink, viaInset = true)
+                if (viaInset) return true   // 창은 그대로 → 건너뛸 화면 없음
                 val shift = (oldTop - top).toFloat()   // 위로 커지면 +, 작아지면 -
                 if (shift == 0f) return true
                 winShift = shift
